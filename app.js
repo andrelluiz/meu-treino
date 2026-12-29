@@ -42,7 +42,7 @@ function marcaPR(e){if(EX[e.id].mob)return;let m=recorde(e.id);const havia=m>0;f
 let tela={n:'inicio'};
 function ir(t,troca){tela=t;history[troca?'replaceState':'pushState'](t,'');desenha();scrollTo(0,0)}
 addEventListener('popstate',e=>{fechaModal();tela=e.state||{n:'inicio'};if(tela.n=='treino'&&!db.atual)tela={n:'inicio'};desenha();scrollTo(0,0)});
-function desenha(){document.body.dataset.tela=tela.n;app.innerHTML=({inicio,treino,exercicio,historia,resumo,exercicios,ciclismo:Pedal.tela})[tela.n]();if(tela.n=='treino')relogio();barra()}
+function desenha(){document.body.dataset.tela=tela.n;app.innerHTML=({inicio,ver:verTreino,treino,exercicio,historia,resumo,exercicios,ciclismo:Pedal.tela})[tela.n]();if(tela.n=='treino')relogio();barra()}
 function barra(){const nav=$('#nav');nav.hidden=!['inicio','historia','exercicios','ciclismo'].includes(tela.n);nav.innerHTML=[['inicio','Treinos',I.casa],['exercicios','Exercícios',I.halter],['ciclismo','Ciclismo',I.bici],['historia','Histórico',I.lista]].map(([n,t,i])=>`<button data-a="aba" data-v="${n}" ${tela.n==n?'aria-current="page"':''}>${i}<span>${t}</span></button>`).join('')}
 
 function inicio(){
@@ -52,11 +52,17 @@ function inicio(){
  return `<header class="topo"><h1>Meu Treino</h1><p>${sem?`${sem} ${sem==1?'treino feito':'treinos feitos'} nesta semana`:'Nenhum treino feito nesta semana'}</p></header>
  <section class="hoje"><div class="tiras">${TREINOS[W].ex.filter(i=>i!='abs'&&!EX[i].mob).slice(0,3).map(i=>img(i,'_p')).join('')}</div>
  <p class="rot">${at?'Treino em andamento':hj?'Próximo treino':'Sugestão de hoje'}</p><h2>Treino ${W}</h2><p>${at?`Começou às ${new Date(at.ini).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`:(hj?`Treino ${hj} feito hoje. `:'')+T.foco}</p>
- <button class="grande" data-a="${at?'continuar':'comecar'}" data-v="${W}">${at?'Continuar treino':'Começar Treino '+p}</button></section>
+ <button class="grande" data-a="${at?'continuar':'comecar'}" data-v="${W}">${at?'Continuar treino':'Iniciar treino'}</button><button class="texto vt" data-a="vertreino" data-v="${W}">Ver o treino</button></section>
  <h2 class="sec">${at?'Todos os treinos':'Ou escolha o treino'}</h2>
- ${Object.entries(TREINOS).map(([k,t])=>{const u=db.sessoes.filter(s=>s.w==k).at(-1);return `<button class="cartao" data-a="comecar" data-v="${k}"><span class="letra">${k}</span><span><b>${t.foco}</b><small>${nomes(t)}</small><small class="ult">${u?'Último: '+data(u.ini):'Ainda não feito'}</small></span></button>`}).join('')}
+ ${Object.entries(TREINOS).map(([k,t])=>{const u=db.sessoes.filter(s=>s.w==k).at(-1);return `<button class="cartao" data-a="vertreino" data-v="${k}"><span class="letra">${k}</span><span><b>${t.foco}</b><small>${nomes(t)}</small><small class="ult">${u?'Último: '+data(u.ini):'Ainda não feito'}</small></span></button>`}).join('')}
  ${instalar()}${semDisco?'<p class="aviso">Este navegador não está guardando os dados. Abra o app no Chrome ou no Safari, fora da navegação anônima.</p>':''}`;
 }
+// mostra o treino sem iniciar; só o botão Iniciar começa a contar
+function verTreino(){const w=tela.w,T=TREINOS[w];if(!T)return inicio();const at=db.atual?.w==w,u=db.sessoes.filter(s=>s.w==w).at(-1);
+ return `<header class="fixo so"><button class="ic" data-a="voltar" aria-label="Voltar">${I.volta}</button><div><b>Treino ${w}</b><small>${T.foco}</small></div></header>
+ <main class="vtl"><p class="vtu">${T.ex.length} exercícios. ${u?'Último: '+data(u.ini):'Ainda não feito'}.</p>
+ ${T.ex.map(i=>{const abs=i=='abs',id=abs?absAtual():i,x=EX[id],h=historico(id).at(-1)?.s;return `<button class="cab" data-a="${abs?'aba':'ver'}" data-v="${abs?'exercicios':id}">${img(id,'_p')}<span><b>${abs?'Abdominal à escolha':x.n}</b><small>${abs?'Você escolhe ao iniciar o treino':meta(x,SERIES)}</small>${h&&!abs&&!x.mob?`<small>Última vez: ${serieTxt(id,h[0])}</small>`:''}</span></button>`}).join('')}</main>
+ <div class="pe"><button class="grande" data-a="${at?'continuar':'comecar'}" data-v="${w}">${at?'Continuar treino':'Iniciar treino'}</button></div>`}
 let convite=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e;if(tela.n=='inicio')desenha()});
 function instalar(){
  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||self!==top)return '';
@@ -66,7 +72,7 @@ function instalar(){
 const seriesDe=id=>{const x=EX[id],h=historico(id).at(-1)?.s;return Array.from({length:x.mob?x.mob.length:SERIES},(_,i)=>{const a=h&&(h[i]||h.at(-1));return{kg:x.u&&a?a.kg:null,reps:null,ok:false}})};
 function comecar(w){
  db.atual={v:2,w,ini:Date.now(),ex:TREINOS[w].ex.map(i=>{const id=i=='abs'?absAtual():i;return{id,...(i=='abs'?{abs:1}:{}),s:seriesDe(id)}})};
- salvar();fechaModal();paraDescanso();ir({n:'treino'});
+ salvar();fechaModal();paraDescanso();ir({n:'treino'},tela.n=='ver');
 }
 function treino(){
  const A=db.atual;if(!A)return inicio();
@@ -162,9 +168,9 @@ const A={
  comecar:v=>{const a=db.atual;if(!a)return comecar(v);if(a.w==v)return A.continuar();
   if(!a.ex.some(e=>feitas(e).length))return comecar(v);
   modal(`<h2>O Treino ${a.w} está aberto</h2><p>Você já marcou séries nele. Se trocar, elas serão apagadas.</p><button class="grande" data-a="continuar">Continuar Treino ${a.w}</button><button class="texto" data-a="troca" data-v="${v}">Apagar e começar o Treino ${v}</button><button class="texto" data-a="fecha">Voltar</button>`)},
- troca:v=>comecar(v),
+ troca:v=>comecar(v),vertreino:v=>ir({n:'ver',w:v}),
  abdominal:(v,d)=>{const e=db.atual.ex[d.i];if(feitas(e).length||e.id==v)return;e.id=v;e.s=seriesDe(v);salvar();refaz(+d.i)},
- continuar:()=>{fechaModal();ir({n:'treino'})},ver:v=>ir({n:'exercicio',id:v}),voltar:()=>history.length>1&&history.state?.n?history.back():ir({n:'inicio'},true),
+ continuar:()=>{fechaModal();ir({n:'treino'},tela.n=='ver')},ver:v=>ir({n:'exercicio',id:v}),voltar:()=>history.length>1&&history.state?.n?history.back():ir({n:'inicio'},true),
  marcar:(v,d)=>marcar(+d.i,+d.j),
  terminar:()=>terminar(),terminaja:()=>{fechaModal();terminar(true)},
  descartar:()=>pergunta('Descartar o treino?','O que você marcou hoje será apagado.','Descartar treino','descarta'),
